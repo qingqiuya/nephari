@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ★ Q9 ④：导出/备份**默认不带 key**（Android 11 及以下走这个：android:fullBackupContent）
+  API 31+ 走 data_extraction_rules.xml（两份都要有，低版本只认这一份）
+
+  为什么是"整个文件"级别的排除：
+    密钥本体在 nephari_secrets.xml（Keystore 密文，私钥不出设备 ⇒ 拷走也解不开）；
+    而 agent.xml / models.xml / nephari_search.xml 在**升级后首次启动**就会把老的明文 key 搬走并删掉，
+    正常状态下它们已经不含 key 了 —— 这里一并排除，是为了盖住
+    「装了新版但还没启动过」那个窗口（那时老明文可能还躺在 agent.xml 里）。
+
+  ⚠️ 代价（已有意为之，作者可随时放宽）：这四个文件里的**非密钥配置**
+    （base_url / 模型名 / 模型池 / 搜索服务表 / 主题）也不进云备份与换机 ——
+    换机后需重填。安全优先：这户的备份以前发生过 key 暴露（`36` 号处置）。
+-->
+<full-backup-content>
+    <!-- 保险柜本体（Keystore 密文） -->
+    <exclude domain="sharedpref" path="nephari_secrets.xml" />
+    <!-- 老位置三件（迁移后不含 key；排除是为了盖住"升级后还没启动过"的窗口） -->
+    <exclude domain="sharedpref" path="agent.xml" />
+    <exclude domain="sharedpref" path="models.xml" />
+    <exclude domain="sharedpref" path="nephari_search.xml" />
+</full-backup-content>

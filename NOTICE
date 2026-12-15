@@ -1,0 +1,74 @@
+Nephari
+=======
+
+Copyright 2026 qingqiu
+
+Nephari 以 Apache License 2.0 发布（正文见 `LICENSE`）。
+本文件汇总随包分发的第三方组件的署名与 NOTICE 义务，完整许可证正文见 `licenses/` 目录。
+组件的版本、位置与归属见 `THIRD_PARTY_LICENSES.md`；App 内「设置 → 关于 → 开源许可」可读同一份内容。
+
+
+一、Apache License 2.0 组件
+---------------------------
+
+以下组件按 Apache License 2.0 分发，正文见 `licenses/Apache-2.0.txt`：
+
+- AndroidX / Jetpack Compose（Copyright The Android Open Source Project）
+- Kotlin 标准库与 kotlinx-serialization（Copyright JetBrains s.r.o.）
+- OkHttp（Copyright Square, Inc.）
+- Apache PDFBox Android（Copyright The Apache Software Foundation）
+- Vosk Android（Copyright Alpha Cephei Inc.）
+- sherpa-onnx（Copyright Next-gen Kaldi Project）
+- Navigation3（Copyright The Android Open Source Project）
+
+其中 Apache ECharts 自带 NOTICE，正文逐字重述如下（`licenses/NOTICE-echarts.txt`）：
+
+    Apache ECharts
+    Copyright 2017-2026 The Apache Software Foundation
+
+    This product includes software developed at
+    The Apache Software Foundation (https://www.apache.org/).
+
+
+二、MIT 组件
+------------
+
+正文见 `licenses/MIT.txt`，各组件版权人：
+
+- QuickJS —— Copyright (c) 2017-2026 Fabrice Bellard, Charlie Gordon, Ben Noordhuis, Saúl Ibarra Corretgé
+- Mermaid —— Copyright (c) 2014-2022 Knut Sveidqvist
+- onnxruntime —— Copyright (c) Microsoft Corporation
+- bettertext（LaTeX 渲染）—— Copyright (c) 2026 re-ovo
+- pypinyin 拼音数据表 —— Copyright (c) 2016 mozillazg, 闲耘
+- BGE-small-zh-v1.5 向量模型 —— Copyright (c) BAAI
+
+
+三、BSD 组件
+------------
+
+- CMU Pronouncing Dictionary —— Copyright (C) 1993-2015 Carnegie Mellon University，BSD 2-Clause，
+  正文见 `licenses/BSD-2-Clause-cmudict.txt`
+- XZ Utils（liblzma）—— BSD Zero Clause (0BSD)，正文见 `licenses/BSD-0-Clause-xz.txt`
+
+
+四、GPL / LGPL 组件（PRoot）
+----------------------------
+
+`app/src/main/jniLibs/arm64-v8a/libproot-exec.so` 与 `libproot_loader.so` 由
+termux/proot（tag v5.1.107.92，GPL-2.0-or-later）静态链接 libtalloc（LGPL-3.0-or-later）构建，
+按 GPL-3.0-or-later 分发。
+
+- 构建脚本（含全部上游地址与补丁）：`tools/build-proot-termux.sh`（对应源码：上游源码 + 本仓库脚本内全部修改）
+- 产物指纹与验收口径：`BUILD.md` §4.1
+- 许可证正文：`licenses/GPL-3.0.txt`（产物）与 `licenses/GPL-2.0.txt`（上游）、`licenses/LGPL-3.0.txt`（talloc）
+
+proot 在 App 中以独立进程运行（execve 调用，非库链接），与其余组件属聚合分发；
+其余组件的许可证不受此影响。
+
+
+五、Shizuku 交互桥接
+--------------------
+
+`tools/pairing-native/` 与 `tools/pairing-java/` 下的桥接代码按 Apache License 2.0 使用，
+上游 NOTICE 与许可证正文保留在 `tools/pairing-native/NOTICE-nephari-pair.txt` 与
+`tools/pairing-native/LICENSE-Shizuku-Apache-2.0.txt`。

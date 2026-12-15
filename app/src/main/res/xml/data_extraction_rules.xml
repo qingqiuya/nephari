@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ★ Q9 ④：导出/备份**默认不带 key**（Android 12 / API 31+ 走这一份）
+  两份口径必须一致：见 res/xml/backup_rules.xml 的说明（为什么整个文件排除、代价是什么）
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="nephari_secrets.xml" />
+        <exclude domain="sharedpref" path="agent.xml" />
+        <exclude domain="sharedpref" path="models.xml" />
+        <exclude domain="sharedpref" path="nephari_search.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="nephari_secrets.xml" />
+        <exclude domain="sharedpref" path="agent.xml" />
+        <exclude domain="sharedpref" path="models.xml" />
+        <exclude domain="sharedpref" path="nephari_search.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★★ r190：FileProvider 路径 —— 只暴露 App 私有 files/captures/（相机 EXTRA_OUTPUT 落盘处）
+     ★★ r240（乙-51 · A12）：附件「交给系统 App 打开」也走本 FileProvider ⇒ 再加两处附件目录
+       · rikka/upload/ —— RikkaHub 导入带来的附件（r207）
+       · att/          —— 用户在 App 内附图落的附件（每个会话一个子目录 att/conv<id>/）
+     ⚠️ 只读授权（FLAG_GRANT_READ_URI_PERMISSION），✗ 不给写 -->
+<paths>
+    <files-path name="captures" path="captures/" />
+    <files-path name="rikka_upload" path="rikka/upload/" />
+    <files-path name="att" path="att/" />
+</paths>

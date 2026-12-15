@@ -1,0 +1,15 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+helper/out/
+*.tar.xz
+share/
+*.zip
+# ★ 2026-10-17：签名文件绝不进 git（固定 debug key + 预备的 release keystore）
+keys/
+*.jks
+*.keystore
+/keys
+__pycache__/

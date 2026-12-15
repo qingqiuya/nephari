@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ★ 管理员档（DeviceOwner）用的策略声明 —— 与探针 `doprobe` 同口径（我们自己的那份）。
+  这些 <uses-policies> 是"能用的策略范围"声明；真正调用的 API 见 priv/DoExecutor.kt。
+-->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+        <limit-password />
+        <watch-login />
+        <reset-password />
+        <force-lock />
+        <wipe-data />
+        <expire-password />
+        <encrypted-storage />
+        <disable-camera />
+        <disable-keyguard-features />
+    </uses-policies>
+</device-admin>

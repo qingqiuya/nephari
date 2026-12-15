@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★★ 2026-10-17（B11）：静态快捷方式图标 —— 跟 App 图标同一套观感（深蓝底 #131A3A ＋ 浅色图形），
+     依据 内部设计文档 里定的图标规范（五档 mipmap ＋ 自适应 ＋ 品牌底色）。
+     ★ 108dp 是启动器给快捷方式图标的标准尺寸，图形留出安全边距。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#131A3A"
+        android:pathData="M27,18h54a9,9 0 0 1 9,9v54a9,9 0 0 1 -9,9H27a9,9 0 0 1 -9,-9V27a9,9 0 0 1 9,-9z" />
+    <path
+        android:fillColor="#F2F4E9"
+        android:pathData="M51,34h6v17h17v6H57v17h-6V57H34v-6h17z" />
+</vector>

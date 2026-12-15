@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★★ 2026-10-17（B11）：桌面小组件 —— 三个一键入口（不做输入框：桌面输入体验差且各家 ROM 不一致） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="8dp"
+    android:background="#F2F4E9">
+
+    <!-- ★★ 2026-10-17（B11）：标题行 ＝ App 图标 ＋ 名字（跟桌面图标同一套观感） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
+
+        <ImageView
+            android:id="@+id/w_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@string/w_title"
+            android:src="@mipmap/ic_launcher" />
+
+        <TextView
+            android:id="@+id/w_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/w_title"
+            android:textStyle="bold"
+            android:textSize="13sp"
+            android:textColor="#2F3A1E" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/w_new"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/w_new"
+        android:textSize="13sp"
+        android:textColor="#2F3A1E"
+        android:background="#DCE8C8"
+        android:gravity="center"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp" />
+
+    <TextView
+        android:id="@+id/w_voice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/w_voice"
+        android:textSize="13sp"
+        android:textColor="#2F3A1E"
+        android:background="#EAF0DE"
+        android:gravity="center"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp" />
+
+    <TextView
+        android:id="@+id/w_open"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/w_open"
+        android:textSize="13sp"
+        android:textColor="#2F3A1E"
+        android:background="#EAF0DE"
+        android:gravity="center"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp" />
+</LinearLayout>

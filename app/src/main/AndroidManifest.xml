@@ -1,0 +1,471 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- ★ 2026-09-26：无线 adb 自点火要发现 `_adb-tls-connect._tcp`（mDNS）——
+         Android 16(SDK36) 起本地网络发现被 NEARBY_WIFI_DEVICES 门控（照 Shizuku manifest 口径） -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- ★★ 2026-10-17（B7）：定时提醒（精确闹钟；没给就退到 setAndAllowWhileIdle，晚几分钟） -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- ★★ r174（2026-09-27）：ASR 要麦克风（运行时权限，首次要问）；TTS 不需要权限。
+         ★ 我们**不申请** SYSTEM_ALERT_WINDOW（明确不要悬浮窗，口径见 内部设计文档 §4） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- ★ 2026-10-17：息屏唤醒时要能**亮屏**（短时 wakelock，只为了让人看见浮窗） -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- ★★ 2026-10-17（B8）：语音唤醒 = 常听麦克风 ⇒ 前台服务类型必须是 microphone -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!--
+      ★★ r174：Android 11+【包可见性】—— 不声明就**看不见**系统 TTS / 识别引擎的服务，
+      表现为「本机没有系统 TTS 引擎」这类**假阴性**。
+      实测（cada6721 · 2026-09-27）：不加这段时日志里
+        `AppsFilter: interaction: ...top.nephari -> com.xiaomi.mibrain.speech BLOCKED`
+      ⇒ TTS 初始化直接失败、SpeechRecognizer 也认不到服务。加上即可见。
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- ★★ r182：时钟（local_clock）—— 要能解析「设闹钟/设计时器/打开时钟页」的 handler
+             （Android 11+ 包可见性：不声明 ⇒ queryIntentActivities 返回空 ⇒ 会误报“没有时钟 App”） -->
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_TIMERS" />
+        </intent>
+        <!-- ★★ r189：local_open（拨号 / 地图 / 分享）—— Android 11+ 包可见性：不声明就查不到 handler，
+             会误报「没装拨号 / 地图 App」（startActivity 本身不需要，但能力探测需要） -->
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <!-- ★★ r190：local_camera（ACTION_IMAGE_CAPTURE）—— 不声明包可见性就查不到相机 App，
+             会误报「本机没有能拍照的相机 App」 -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
+    <!-- ★★ r184（2026-09-27）：天气（local_weather）的位置来源 —— **只申请「大致位置」**（ACCESS_COARSE_LOCATION，
+         运行时权限，用户开了才用；**取一次**、按需，用系统 LocationManager，✗ 不引 Play 服务）。
+         ★ ✗ **不申请** ACCESS_BACKGROUND_LOCATION（不做后台定位）—— 口径见交接 r184。 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- ★ extractNativeLibs 必须为 true：lib 才落地到 /data/app/.../lib/arm64/，App 才能 exec（proot） -->
+    <!-- ★★ r179（2026-09-27）：本地工具（`local` 域）要的三个权限
+         · PACKAGE_USAGE_STATS —— 屏幕时间（UsageStats）；★ **特殊权限**：声明了也只是“能用这个 API”，
+           真正授权要去 设置 → 特殊应用权限 → 使用情况访问 手点（弹框要不到）⇒ 用 tools:ignore 压掉 lint 报错
+         · READ/WRITE_CALENDAR —— 日历（运行时权限，会弹框） -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- ★★ r185（2026-09-27）：应用信息（local_apps） kind=list 要**全量可见**
+         —— Android 11+ 默认只让看到一部分包（getInstalledPackages 被 AppsFilter 过滤）⇒ **要声明 QUERY_ALL_PACKAGES**
+         才是全部（已安装应用列表）。normal 权限，声明即生效；仅上架 Google Play 要额外说明用途（侧载无此限）。 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- ★★ r182：时钟（local_clock）—— `com.android.alarm.permission.SET_ALARM` 是 **normal 权限**（源包
+         `android`·真机实测 device-b 上 prot=normal）⇒ 声明即自动授予。
+         不声明的后果（实测）：LineageOS 的 DeskClock 的 `HandleSetAlarmApiCalls` 会抛
+         `SecurityException: Permission Denial: ... requires com.android.alarm.permission.SET_ALARM`
+         ⇒ 设闹钟/计时器直接失败（MIUI / 原厂时钟不校验，但声明了也无害）。 -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- ★★ r189（2026-09-27）：「零权限」一批（7 个工具）—— 红外发射要 `TRANSMIT_IR`
+         ★ 真机实测：device-b（LineageOS）/ device-a（HyperOS）上均为 **prot=normal** ⇒ 声明即自动授予。
+         不声明的话 `ConsumerIrManager.transmit()` 会抛 SecurityException（没红外器的机器也读不到 hasIrEmitter）。 -->
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+
+    <!-- ★★ r190（2026-09-27）：B 组「一次运行时权限」一批（5 个工具）
+         · CONTACTS  —— READ_CONTACTS（运行时；只读姓名/电话）
+         · MEDIA     —— 读媒体：13+ 分 READ_MEDIA_IMAGES / READ_MEDIA_AUDIO；<13 走 READ_EXTERNAL_STORAGE(maxSdk 32)
+         · BLUETOOTH —— 12+ 要 BLUETOOTH_CONNECT / BLUETOOTH_SCAN（SCAN 标 neverForLocation ⇒ 不必再要定位）；<12 是 normal
+         · CAMERA    —— ★ **不声明 CAMERA 权限**（声明了反而会让 ACTION_IMAGE_CAPTURE 也要求 CAMERA 权限）
+                        ⇒ 走系统相机 `ACTION_IMAGE_CAPTURE`，**零权限**；✗ 不做免界面拍照
+         · CALL      —— ★ **不声明 CALL_PHONE**（不做 ACTION_CALL）；只 ACTION_DIAL ⇒ 零权限
+         · WIFI 名   —— ACCESS_WIFI_STATE（normal，声明即授予）；★ Android 10+ 读 SSID 要**定位权限**（ACCESS_FINE_LOCATION） -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <!-- ★ 读 WiFi SSID 要定位（已有的 COARSE 之外补 FINE；没给 ⇒ 工具如实报「需定位权限」） -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- ★★ 乙-14（r205）· C 组：勿扰访问 —— `ACCESS_NOTIFICATION_POLICY` 是 **normal 权限**（声明即授予），
+         但 `setInterruptionFilter` 真正生效还要用户到「勿扰访问」里手点授权（弹框要不到）；
+         不声明的话调 setInterruptionFilter 会抛 SecurityException。
+         ★ 「通知使用权」不需要 manifest 权限 —— 靠 `NotificationListenerService` 服务声明由系统绑定。 -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+    <!--
+      ★★ 乙-36（r226 · A15 预测性返回）：声明走「新的返回路径」
+        · 开了它 ⇒ 系统用 OnBackInvokedCallback（Android 13+）派发返回 ⇒ **手势返回能画目标页预览**
+        · 不开（或 App 还用老 onBackPressed()）⇒ 系统拿不到回调 ⇒ **画不出预览**、返回"硬切"
+        · 与我们用的 AndroidX 栈同一条路：activity-compose 1.13 的 BackHandler 内部走
+          `androidx.navigationevent`（OnBackPressedDispatcher → OnBackInvokedDispatcher/BackEventCompat）
+          ＝ Nav3 的 NavigationBackHandler 同一分发器 ⇒ 二级页 BackHandler 能盖住 NavDisplay ✓
+        · ★ Android 15+ 系统默认启用；此处置 true 是**显式声明**（低版本/旧 ROM 也照走兼容路径）✓
+    -->
+    <application
+        android:name=".NephariApp"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.NephariAgent"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:usesCleartextTraffic="true"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!--
+              ★★ 2026-12-06：**系统分享入口** —— 别的 App 「分享到 Nephari」直接进来，不用先存盘再附图。
+               · `text/plain` 单独一条：纯文字分享（浏览器/记事本选中一段）与带附件的分享区分开，
+                 免得分享菜单里出现两个一模一样的「Nephari」。
+               · 第二条 = 单个附件（图片 / PDF / 任意文件）；第三条 = 多选附件（相册多张图等）。
+               ★ 只加 intent-filter：权限、exported 一律不动。
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="*/*" />
+            </intent-filter>                    <!-- ★★ 2026-10-17（B11）：长按图标的静态快捷方式（新会话 / 语音） -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+</activity>
+
+        <!--
+          测试入口（作者 2026-09-23：「测试端口得留」）
+          用法：adb shell am broadcast -a top.nephari.TEST_IGNITE
+                adb shell am broadcast -a top.nephari.TEST_PROOT      ← 裸装档（App 真身跑 proot）
+                （都可选 extras：es cmd "id; python3 -V"）
+          只用 android.permission.DUMP 做闸：shell/root/system 持有，普通 App 拿不到
+          → 「谁都能广播一下就点火拿 root」这条路堵死，而 adb 自测照常可用。
+        -->
+        <receiver
+            android:name=".priv.TestReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="top.nephari.TEST_IGNITE" />
+                <action android:name="top.nephari.TEST_PROOT" />
+                <!-- ★ r318：回复完成通知自检（不用真跑模型） -->
+                <action android:name="top.nephari.TEST_NOTIFY" />
+                <!-- ★ r318：文档解析自检 -->
+                <action android:name="top.nephari.TEST_DOC" />
+                <!-- ★ 2026-09-26：adb 档「App 自己点火」（无线/有线/常驻自愈） -->
+                <action android:name="top.nephari.TEST_ADB_WIRELESS" />
+                <action android:name="top.nephari.TEST_ADB_WIRED" />
+                <action android:name="top.nephari.TEST_ADB_AUTO" />
+                <!-- ★ 2026-09-26（本轮）：先探测，在就不点火（ensure/status/selftest） -->
+                <action android:name="top.nephari.TEST_ADB_ENSURE" />
+                <action android:name="top.nephari.TEST_ADB_STATUS" />
+                <action android:name="top.nephari.TEST_ADB_SELFTEST" />
+                <!-- ★ 2026-09-26：导出 App 自持 adb 公钥（给 root 助手写 adb_keys） -->
+                <action android:name="top.nephari.TEST_ADB_PUBKEY" />
+                <!-- ★★ r174：语音自检（asr / tts / acoustic / dump） -->
+                <action android:name="top.nephari.TEST_VOICE" />
+                <!-- ★★ r175：ui 域 / 无障碍自检（dump/click/setText/gesture/scroll/enable/disable/status） -->
+                <action android:name="top.nephari.TEST_UI" />
+                <!-- ★★ r176：adb 无线调试「配对」腿（probe/discover/status/pair） -->
+                <action android:name="top.nephari.TEST_PAIR" />
+                <!-- ★★ r179：本地工具（local 域）自检（list/call/on/off/reset/status） -->
+                <action android:name="top.nephari.TEST_LOCAL" />
+                <!-- ★★ r188：JS（local_js）自检（需引 1+2 / 循环 / JSON / console / 死循环 / 大分配 / 中文emoji） -->
+                <action android:name="top.nephari.TEST_JS" />
+                <!-- ★★ 乙-1（2026-09-27）：许可模型 ＋ 判口自检（status/set/clear/global/allow/skip/memlist/revoke/memclear/reset/call） -->
+                <action android:name="top.nephari.TEST_PERM" />
+                <!-- ★★ 乙-7（r198）：多家 TTS 自检（status/set/voices/probe/synth/play/reset） -->
+                <action android:name="top.nephari.TEST_TTS" />
+                <action android:name="top.nephari.TEST_VOICEMODE" />
+                <!-- ★★ 乙-11（r202）：人格 / 工作区 / 记忆 scope 自检（status/run/new/switch/ws/mem/cleanup） -->
+                <action android:name="top.nephari.TEST_PERSONA" />
+                <!-- ★★ 乙-12（r203）：记忆管理 UI 自检（status/run/cleanup/nav/prompt） -->
+                <action android:name="top.nephari.TEST_MEMUI" />
+                <!-- ★★ 乙-20（r211）：记忆「从我这里移除」自检（status/run/cleanup/seed） -->
+                <action android:name="top.nephari.TEST_MEMHIDE" />
+                <!-- ★★ 乙-13（r204）：App 备份/还原 ＋ 酒馆卡兼容 -->
+                <action android:name="top.nephari.TEST_BACKUP" />
+                <!-- ★★ 乙-14（r205）：读通知 / 勿扰 自检（status/list/self/dnd/caps/gate） -->
+                <action android:name="top.nephari.TEST_NOTIF" />
+                <!-- ★★ 乙-15（r206）：B1 三决策 / top-k 降 / 单条定长 自检（status/run/cleanup） -->
+                <action android:name="top.nephari.TEST_MEMDEC" />
+                <!-- ★★ 乙-19（r210）：用户档案（全局一份）自检（status/run/set/get/clear/cleanup） -->
+                <action android:name="top.nephari.TEST_PROFILE" />
+                <!-- ★★ 乙-24（r215）：root 档闸④ appMainPid —— App 主进程直发一条 admin.*，留原文 -->
+                <action android:name="top.nephari.TEST_ROOTADMIN" />
+                <!-- ★★ 乙-25（r216）：界面小步自检（seed/ask/cleanup）—— 工具药丸/记忆卡/表格卡/许可卡 -->
+                <action android:name="top.nephari.TEST_UIPOLISH" />
+                <!-- ★★ r229（乙-40 · A4）：导出会话自检（seed/md/txt/json/image/batch/big/cleanup）-->
+                <action android:name="top.nephari.TEST_EXPORT" />
+                <!-- ★★ r232（乙-43 · A3）：收藏 / 文件夹自检（status/seed/fav/unfav/list/pin/archive/folder-*/reopen/backup-rt/cleanup）-->
+                <action android:name="top.nephari.TEST_FAV" />
+                <action android:name="top.nephari.TEST_BRANCH" />
+                <action android:name="top.nephari.TEST_SKILL" />
+                <action android:name="top.nephari.TEST_MCP" />
+                <!-- ★★ r237（乙-48 · A6）：世界书自检（status/seed/trigger/inject/engine/mount/export-st/roundtrip/reopen/backup-rt/cleanup）-->
+                <action android:name="top.nephari.TEST_WORLDINFO" />
+                <!-- ★★ r238（乙-49 · A9）：统一导航自检（status/open/setlast/cleanup）-->
+                <action android:name="top.nephari.TEST_NAV" />
+                <!-- ★★ r240（乙-51 · A12）：思考段 / 附件 UI 展示自检（status/seed/stream/reopen/export/cleanup） -->
+                <action android:name="top.nephari.TEST_THINKATTACH" />
+                <action android:name="top.nephari.TEST_SBDIRS" />
+                <!-- ★★ r293（P2）：位置卡片兑底（manual/map/auto/perm）-->\n                <action android:name="top.nephari.TEST_LOCCARD" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          ★ adb 档（uid 2000 / shell）· 锚点 ContentProvider（2026-09-26）
+          shell 域连不了 App 私有 socket（DAC + MLS category + mount ns），
+          也进不了 /data/local/tmp 的反向；ContentProvider 是 shell 把 binder 递进 App
+          的既有机制（Shizuku 同法）。见 内部设计文档 §①。
+          权限用 INTERACT_ACROSS_USERS_FULL —— shell 持有它，普通 App 没有。
+        -->
+        <provider
+            android:name=".priv.adb.ShellAnchorProvider"
+            android:authorities="top.nephari.shell"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!--
+          ★ 管理员档（DeviceOwner）· admin 组件（2026-09-26）
+          做法复用**我们自己的探针** doprobe（不用 Dhizuku 之类的第三方 DPC）。
+          装成 DO（干净机·无账号·单用户）：adb shell dpm set-device-owner（user 0）top.nephari/.priv.DoReceiver
+          撤：su -c 'rm -f /data/system/device_owner_2.xml /data/system/device_policies.xml' 然后 reboot
+          （注：XML 注释里不能出现连续两个减号，命令原文见 notes / priv/DoReceiver.kt）
+        -->
+        <receiver
+            android:name=".priv.DoReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 管理员档 · 装卸回执（PackageInstaller commit 结果） -->
+        <receiver
+            android:name=".priv.DoCommitReceiver"
+            android:exported="false" />
+
+        <!-- ★ Step 2：前台服务 —— 长回复在锁屏/切后台时不断（不做就是“一锁屏就断”） -->
+        <service
+            android:name=".AgentFgService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!--
+          ★★ r175（2026-09-27）：本 App 自己的【无障碍服务】= ui 域「眼睛和手」（作者 §6 口径）
+          · 用户**手动**在 设置 → 无障碍 里打开（或走 adb 自开：host.a11y.enable）
+          · 一开**对所有档同时生效**（不是装到某一档里）—— 具体能不能用由 ui 域许可（ui_control）管
+          · 配置见 res/xml/nephari_a11y.xml（canRetrieveWindowContent + canPerformGestures + flagReportViewIds）
+        -->
+        <service
+            android:name=".a11y.NephariA11yService"
+            android:exported="true"
+            android:label="@string/a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/nephari_a11y" />
+        </service>
+
+        <!-- ★ 2026-09-26（本轮）：adb 助手看护前台服务 —— 助手被杀时探活 + 重新拉起（无 root 机） -->
+        <service
+            android:name=".priv.adb.AdbHelperService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!--
+          ★★ r177（2026-09-27）：无线调试配对【通知栏填码】入口（照 Shizuku：前台服务 ＋ RemoteInput 通知）
+          · 只在配对流程里挂着，出结果 20s 后自撤（配完即撤）
+          · 通知上另给「从剪贴板配对」动作 ⇒ 绕开 MIUI/HyperOS 通知输入不可用（口径同档 :46）
+          ★ 与「TTS 不弹通知/悬浮窗」不冲突：TTS 自己不出通知；这里是配对的入口，用完即撤
+        -->
+        <service
+            android:name=".priv.adb.AdbPairingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- ★★ r177：配对通知的两个回执（RemoteInput 提交 / 取消）—— 本 App 自己的 PendingIntent 打过来 ⇒ 不用 exported -->
+        <receiver
+            android:name=".priv.adb.AdbPairingReceiver"
+            android:exported="false" />
+
+        <!-- ★★ r177：剪贴板兜底壳 —— 透明、不进最近任务；只为拿焦点读一次剪贴板（Android 10+ 后台读不了） -->
+        <activity
+            android:name=".priv.adb.ClipboardPairActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!--
+          ★★ 乙-14（r205）· C 组：「通知使用权」= `NotificationListenerService`
+          · 用户到 设置 → 通知 → 通知使用权 手点授权（特殊权限，弹框要不到）
+          · 授权后系统**绑定**本服务 ⇒ 才能读最近通知（没授权 = 用不了，local_notifications 如实报）
+          · ★★ 隐私：通知的标题 / 文本**只在本进程内存**留存，**不写日志、不落盘**
+        -->
+        <service
+            android:name=".notif.NephariNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- ★★ r190：相机壳 Activity —— `local_camera` 要用它收 ACTION_IMAGE_CAPTURE 的结果
+             （工具本身没 onActivityResult）⇒ 透明、不进最近任务、用完即关；★ 零权限
+             ★ **不能加 noHistory**：相机盖上来时壳会变不可见，noHistory 会把它销毁 ⇒ 收不到结果 -->
+        <activity
+            android:name=".priv.CameraCaptureActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- ★★ r190：FileProvider —— 给系统相机一个可写的 content URI（EXTRA_OUTPUT），
+             指向 App 私有 files/captures/；★ 零权限（不是文件系统权限） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="top.nephari.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- ★★ 2026-10-17（B8）：语音唤醒（前台服务 · 麦克风型） -->
+        <service
+            android:name=".speech.WakeWordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- ★★ 2026-10-17：后台长任务 / local_later 到点继续（前台服务，跑完换成结果通知） -->
+        <service
+            android:name=".notif.BackgroundAgentService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".notif.DeferredReceiver"
+            android:exported="false" />
+
+        <!-- ★ 2026-10-18：条件监控到点（WatchReceiver → 后台服务查一次） -->
+        <receiver
+            android:name=".notif.WatchReceiver"
+            android:exported="false" />
+
+        <!-- ★ 2026-10-17：每天 03:00 整理记忆（充电才做） -->
+        <receiver
+            android:name=".notif.DreamReceiver"
+            android:exported="false" />
+
+        <!-- ★★ 2026-10-17（MCP OAuth）：授权回调 —— nephari://mcp/oauth?code=…&state=…
+             没有界面，拿 code 换 token 就关；自定义 scheme 在 Android 上比回环端口稳 -->
+        <activity
+            android:name=".net.McpOAuthCallbackActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nephari" android:host="mcp" android:path="/oauth" />
+            </intent-filter>
+        </activity>
+
+        <!-- ★★ 2026-10-17（B7）：定时提醒（到点弹通知；开机后重新登记） -->
+        <receiver
+            android:name=".notif.ScheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- ★★ 2026-10-17（B11）：桌面小组件（新会话 / 语音 / 打开） -->
+        <receiver
+            android:name=".widget.ChatWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_chat_info" />
+        </receiver>
+    </application>
+</manifest>

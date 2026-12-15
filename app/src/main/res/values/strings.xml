@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nephari</string>
+    <string name="chat_hint">说点什么…（例：看看当前目录有什么）</string>
+    <string name="settings">设置</string>
+    <string name="send">发送</string>
+    <!-- ★★ r175：无障碍服务（ui.* 动作域的「眼睛和手」；用户手动开） -->
+    <string name="a11y_label">Nephari 辅助执行器</string>
+    <string name="a11y_desc">允许 Nephari 在你需要时读取屏幕内容（如识别界面元素）并在手机上代你执行点击、输入或滑动。仅在你发起相关指令时生效，不记录你的日常操作。</string>
+<!-- ★★ 2026-10-17（B11）：快捷方式 + 小组件文案 -->
+<string name="sc_new_chat">新会话</string>
+<string name="sc_new_chat_long">开一个新会话</string>
+<string name="sc_voice">语音对话</string>
+<string name="sc_voice_long">用通话式界面聊天</string>
+<string name="w_title">Nephari</string>
+<string name="w_new">＋ 新会话</string>
+<string name="w_voice">🎙 语音对话</string>
+<string name="w_open">打开会话列表</string>
+</resources>

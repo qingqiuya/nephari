@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden; }
+  #wrap { padding:2px 0; }
+  #out svg { max-width:100%; height:auto; display:block; }
+  #err { display:none; margin:6px 2px 0; font:12px/1.45 monospace; white-space:pre-wrap;
+         color:__ERR__; border-left:3px solid __ERR__; padding-left:8px; }
+  #err.on { display:block; }
+</style>
+<script src="mermaid.min.js"></script>
+<script src="echarts.min.js"></script>
+</head>
+<body>
+<div id="wrap"><div id="out"></div><div id="err"></div></div>
+<script>
+(function () {
+  var KIND = "__KIND__";
+  var CODE = __CODE_JSON__;
+  var FG = "__FG__", GRID = "__GRID__", PRIM = "__PRIMARY__";
+
+  function report() {
+    try {
+      var h = Math.ceil(document.getElementById('wrap').getBoundingClientRect().height);
+      if (window.AndroidChart && AndroidChart.height) AndroidChart.height(h);
+    } catch (e) {}
+  }
+
+  function fail(msg) {
+    var el = document.getElementById('err');
+    el.textContent = '⚠ 渲染失败：' + msg + '\n（已退回原始代码显示）';
+    el.className = 'on';
+    try { if (window.AndroidChart && AndroidChart.fail) AndroidChart.fail(String(msg)); } catch (e) {}
+    report();
+  }
+
+  window.onerror = function (m) { fail(String(m)); return true; };
+  window.addEventListener('unhandledrejection', function (e) { fail(String(e.reason)); });
+
+  function renderMermaid() {
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',       // ★ 不准跑脚本、不准点链接跳转
+      theme: 'base',
+      fontFamily: '-apple-system, system-ui, sans-serif',
+      themeVariables: {
+        background: 'transparent',
+        primaryColor: GRID, primaryTextColor: FG, primaryBorderColor: PRIM,
+        lineColor: PRIM, secondaryColor: GRID, tertiaryColor: 'transparent',
+        textColor: FG, nodeBorder: PRIM, clusterBkg: 'transparent',
+        clusterBorder: GRID, edgeLabelBackground: 'transparent'
+      }
+    });
+    return mermaid.render('md' + Date.now(), CODE).then(function (r) {
+      document.getElementById('out').innerHTML = r.svg;
+      if (r.bindFunctions) r.bindFunctions(document.getElementById('out'));
+    });
+  }
+
+  function renderEcharts() {
+    var opt = JSON.parse(CODE);
+    // 主题色兜底：没写颜色就用当前主题的
+    opt.textStyle = opt.textStyle || { color: FG };
+    opt.color = opt.color || [PRIM, '#7bc4ff', '#9ccc65', '#ffb74d', '#ba68c8'];
+    var box = document.createElement('div');
+    box.style.width = '100%';
+    box.style.height = (opt.__height || 260) + 'px';
+    document.getElementById('out').appendChild(box);
+    var chart = echarts.init(box, null, { renderer: 'canvas' });
+    chart.setOption(opt);
+    return new Promise(function (res) { setTimeout(function () { chart.resize(); res(); }, 30); });
+  }
+
+  try {
+    var p = (KIND === 'mermaid' || KIND === 'graphviz' || KIND === 'dot')
+      ? renderMermaid() : renderEcharts();
+    Promise.resolve(p).then(function () {
+      report();
+      if (window.ResizeObserver) new ResizeObserver(report).observe(document.getElementById('wrap'));
+    }).catch(function (e) { fail(e && e.message ? e.message : String(e)); });
+  } catch (e) {
+    fail(e && e.message ? e.message : String(e));
+  }
+})();
+</script>
+</body>
+</html>

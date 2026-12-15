@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#0E1244</color>
+    <!-- ★★ 2026-12-06：品牌强调色（通知 setColor 染色用）。品牌底 #0E1244 太深，
+         在深色 ROM 的通知栏上染了等于没染 ⇒ 取同色相的浅阶，亮/暗底都看得清。 -->
+    <color name="brand_accent">#7C8CFF</color>
+</resources>

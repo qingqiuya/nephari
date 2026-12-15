@@ -1,0 +1,25 @@
+libnephari_pair.so —— 许可与来源声明
+=========================================================================
+
+一、native 源码 adb_pairing.cpp
+---------------------------------
+移植自 Shizuku  https://github.com/thedjchi/Shizuku  @ v13.7.0-thedjchi
+原始文件：manager/src/main/jni/adb_pairing.cpp
+许可：Apache License, Version 2.0（全文见同目录 LICENSE-Shizuku-Apache-2.0.txt）
+修改点（仅两处）：
+  ① JNI 注册类名 moe/shizuku/manager/adb/PairingContext → top/nephari/net/PairingContext
+  ② 注册失败/异常时补日志
+其余与上游逐字一致（仅上述两处改动）。
+
+二、BoringSSL（SPAKE2 / HKDF / AES-GCM 的实现所在）
+---------------------------------
+产物：io.github.vvb2060.ndk:boringssl:20250114（Android prefab 静态库，arm64-v8a/libcrypto_static.a）
+上游：https://github.com/vvb2060/BoringSSL_Android
+许可：OpenSSL License + ISC License（见下）
+  · https://www.openssl.org/source/license.html
+  · https://github.com/google/boringssl/blob/master/LICENSE
+
+三、构建
+---------------------------------
+脚本：build-pair-lib.sh（NDK r27c clang，aarch64-linux-android28，-z max-page-size=16384）
+产物指纹：libnephari_pair.so  91208 B  md5 389080e480c3ffc87e39d3aa9128fddf

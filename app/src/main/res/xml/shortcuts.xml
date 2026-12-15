@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★★ 2026-10-17（B11）：长按桌面图标的快捷方式（静态，不用运行时注册） -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_chat"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new"
+        android:shortcutShortLabel="@string/sc_new_chat"
+        android:shortcutLongLabel="@string/sc_new_chat_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="top.nephari"
+            android:targetClass="top.nephari.MainActivity">
+            <extra android:name="go" android:value="new" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="voice_chat"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutShortLabel="@string/sc_voice"
+        android:shortcutLongLabel="@string/sc_voice_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="top.nephari"
+            android:targetClass="top.nephari.MainActivity">
+            <extra android:name="go" android:value="voice" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

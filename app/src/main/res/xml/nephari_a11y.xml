@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ★★ r175：无障碍服务配置（给 ui.* 动作域当「眼睛和手」）
+    · canRetrieveWindowContent=true ⇒ 能读节点树（ui.dump）
+    · canPerformGestures=true      ⇒ 能注入手势（ui.gesture / ui.scroll 的滑动兜底）
+    · flagReportViewIds            ⇒ 节点带 resource-id（ui.click id=… 才找得着）
+    · flagRetrieveInteractiveWindows ⇒ rootInActiveWindow 可拿到内容
+  ★ 事件类型只订阅「窗口变了」类 —— 本服务是执行器，不采集用户行为。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/a11y_desc"
+    android:notificationTimeout="100" />
